@@ -1,34 +1,88 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>snail chat2</title>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Snail Chat2</title>
     </head>
     <body>
         <form id="form">
-            <input id="input" placeholder="Type your message here">
-            <button>submit</button>
+            <input id="input" placeholder="Type your message here" />
+            <input type="submit" value="Submit" />
         </form>
-        <li id="messages"></li>
-        </body>
-        <script src="/socket.io/socket.io.js"></script>
+        <ul id="messages"></ul>
+
         <script>
-            const socket = io();
-            const username = prompt("what is your name?")
-            var input = document.getElementById("input")
-            socket.on("message" ,(msg) => {
-                var item = document.createElement("li")
-                document.getElementById("messages").appendChild(item);
-                item.innerText = msg;
-            });
-            document.getElementById("form").addEventListener("submit", e => {
-                e.preventDefault()
-                if (input.value != "") { 
-                socket.emit("message", username + ": " + input.value);
-                input.value = "";
+            // Initialize messages array
+            let messages = [];
+
+            // Get username
+            const username = prompt("What is your name?");
+
+            // Initialize messages list and form inputs
+            const messagesList = document.getElementById("messages");
+            const input = document.getElementById("input");
+            const form = document.getElementById("form");
+
+            // Render message on page
+            function renderMessages(msgs) {
+                messagesList.innerHTML = "";
+                msgs.reverse();
+                msgs.forEach((message) => {
+                    const item = document.createElement("li");
+                    item.innerText = message;
+                    messagesList.appendChild(item);
+                });
+            }
+
+            // Update messages to remote
+            function fetchMessages() {
+                fetch("/messages")
+                    .then((response) => response.json())
+                    .then((data) => {
+                        messages = data;
+                        renderMessages(messages);
+                    });
+            }
+
+            // Send message to remote on submit
+            form.addEventListener("submit", (e) => {
+                // This prevents the default form submission behavior
+                e.preventDefault();
+
+                // Validate input
+                if (
+                    input.value.trim() !== "" &&
+                    username !== null &&
+                    username !== ""
+                ) {
+                    // Create message
+                    const msg = username + ": " + input.value;
+
+                    // Send message to remote
+                    fetch("/message", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ message: msg }),
+                    }).then(() => {
+                        // Clear input field
+                        input.value = "";
+
+                        // Update messages onscreen
+                        fetchMessages();
+                    });
+                } else if (username === null || username === "") {
+                    username = prompt("Please enter a username");
+                } else {
+                    alert("Please enter a message");
                 }
-            })
+            });
+
+            // Initial fetch
+            fetchMessages();
+
+            // Poll for new messages every second
+            setInterval(fetchMessages, 1000);
         </script>
     </body>
-    </html>
+</html>
